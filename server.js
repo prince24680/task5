@@ -1,18 +1,31 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// MongoDB Connection
+const JWT_SECRET = "mysecretkey"; // you can change
+
+// ================= MongoDB =================
 mongoose.connect("mongodb://127.0.0.1:27017/todoDB")
   .then(() => console.log("MongoDB Connected"))
   .catch((err) => console.log(err));
 
-// Schema
+// ================= USER MODEL =================
+const UserSchema = new mongoose.Schema({
+  name: String,
+  email: String,
+  password: String
+});
+
+const User = mongoose.model("User", UserSchema);
+
+// ================= TASK MODEL =================
 const TaskSchema = new mongoose.Schema({
   text: String,
   completed: {
@@ -23,65 +36,104 @@ const TaskSchema = new mongoose.Schema({
 
 const Task = mongoose.model("Task", TaskSchema);
 
-// ================= ADD TASK =================
-app.post("/add", async (req, res) => {
+// ================= REGISTER =================
+app.post("/register", async (req, res) => {
   try {
-    const newTask = new Task({
-      text: req.body.text
+    const { name, email, password } = req.body;
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = new User({
+      name,
+      email,
+      password: hashedPassword
     });
 
-    await newTask.save();
+    await user.save();
 
-    res.status(201).json(newTask);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.json({ message: "User Registered Successfully" });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-// ================= GET TASKS =================
-app.get("/tasks", async (req, res) => {
+// ================= LOGIN =================
+app.post("/login", async (req, res) => {
   try {
-    const tasks = await Task.find();
+    const { email, password } = req.body;
 
-    res.json(tasks);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+    const user = await User.findOne({ email });
 
-// ================= UPDATE TASK =================
-app.put("/update/:id", async (req, res) => {
-  try {
-    const { text, completed } = req.body;
+    if (!user) return res.status(400).json({ message: "User not found" });
 
-    const updatedTask = await Task.findByIdAndUpdate(
-      req.params.id,
-      {
-        text,
-        completed
-      },
-      { new: true }
-    );
+    const isMatch = await bcrypt.compare(password, user.password);
 
-    res.json(updatedTask);
+    if (!isMatch) return res.status(400).json({ message: "Invalid password" });
 
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// ================= DELETE TASK =================
-app.delete("/delete/:id", async (req, res) => {
-  try {
-    await Task.findByIdAndDelete(req.params.id);
-
-    res.json({
-      message: "Task Deleted Successfully"
+    const token = jwt.sign({ id: user._id }, JWT_SECRET, {
+      expiresIn: "1h"
     });
 
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.json({ token });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
+});
+
+// ================= AUTH MIDDLEWARE =================
+const authMiddleware = (req, res, next) => {
+  const token = req.headers["authorization"];
+
+  if (!token) return res.status(401).json({ message: "No token" });
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch {
+    res.status(401).json({ message: "Invalid token" });
+  }
+};
+
+// ================= PROTECTED ROUTE =================
+app.get("/profile", authMiddleware, (req, res) => {
+  res.json({
+    message: "Welcome User",
+    userId: req.user.id
+  });
+});
+
+// ================= TASK ROUTES (PROTECTED) =================
+
+// Add Task
+app.post("/add", authMiddleware, async (req, res) => {
+  const newTask = new Task({ text: req.body.text });
+  await newTask.save();
+  res.json(newTask);
+});
+
+// Get Tasks
+app.get("/tasks", authMiddleware, async (req, res) => {
+  const tasks = await Task.find();
+  res.json(tasks);
+});
+
+// Update Task
+app.put("/update/:id", authMiddleware, async (req, res) => {
+  const updated = await Task.findByIdAndUpdate(
+    req.params.id,
+    req.body,
+    { new: true }
+  );
+  res.json(updated);
+});
+
+// Delete Task
+app.delete("/delete/:id", authMiddleware, async (req, res) => {
+  await Task.findByIdAndDelete(req.params.id);
+  res.json({ message: "Deleted" });
 });
 
 // ================= SERVER =================
