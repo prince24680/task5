@@ -1,8 +1,10 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import "./App.css";
 
 function Register() {
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -10,43 +12,71 @@ function Register() {
   const navigate = useNavigate();
 
   const handleRegister = async () => {
-    await axios.post("http://localhost:5000/register", {
-      name,
-      email,
-      password,
-    });
 
-    alert("Registered Successfully");
-    navigate("/");
+    try {
+
+      const res = await axios.post(
+        "http://localhost:5000/register",
+        {
+          name,
+          email,
+          password
+        }
+      );
+
+      alert(res.data.message);
+
+      navigate("/");
+
+    } catch (err) {
+
+      console.log(err);
+
+      alert(
+        err.response?.data?.message ||
+        "Registration Failed"
+      );
+
+    }
   };
 
-return (
-  <div className="login-container">
-    <div className="login-box">
-      <h2>Register</h2>
+  return (
 
-      <input
-        placeholder="Name"
-        onChange={(e) => setName(e.target.value)}
-      />
+    <div className="authContainer">
 
-      <input
-        placeholder="Email"
-        onChange={(e) => setEmail(e.target.value)}
-      />
+      <div className="authBox">
 
-      <input
-        type="password"
-        placeholder="Password"
-        onChange={(e) => setPassword(e.target.value)}
-      />
+        <h1>Create Account</h1>
 
-      <button onClick={handleRegister}>
-        Register
-      </button>
+        <input
+          type="text"
+          placeholder="Enter Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+
+        <input
+          type="email"
+          placeholder="Enter Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+
+        <input
+          type="password"
+          placeholder="Enter Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+
+        <button onClick={handleRegister}>
+          Register
+        </button>
+
+      </div>
+
     </div>
-  </div>
-);
+  );
 }
 
 export default Register;

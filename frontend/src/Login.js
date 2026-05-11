@@ -1,85 +1,97 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-
+import "./App.css";
 
 function Login() {
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
   const handleLogin = async () => {
-    try {
-      const res = await axios.post("http://localhost:5000/login", {
-        email,
-        password,
-      });
 
-      localStorage.setItem("token", res.data.token);
+    try {
+
+      const res = await axios.post(
+        "http://localhost:5000/login",
+        {
+          email,
+          password
+        }
+      );
+
+      localStorage.setItem(
+        "token",
+        res.data.token
+      );
+
+      alert("Login Successful");
+
       navigate("/dashboard");
 
     } catch (err) {
-  console.log(err.response?.data);   // 👈 see error in console
-  alert(err.response?.data?.message || "Login failed");
-}
-    
+
+      alert(
+        err.response?.data?.message ||
+        "Login Failed"
+      );
+
+    }
+
   };
 
-return (
-  <div className="login-container">
-    <div className="login-box">
-      <h2>Login</h2>
+  return (
 
-      <input
-        placeholder="Email"
-        onChange={(e) => setEmail(e.target.value)}
-      />
+    <div className="authContainer">
 
-      <input
-        type="password"
-        placeholder="Password"
-        onChange={(e) => setPassword(e.target.value)}
-      />
+      <div className="authBox">
 
-      <button onClick={handleLogin}>Login</button>
-      
+        <h1>Login</h1>
 
-{/* Error message */}
-{error && <p style={{ color: "red" }}>{error}</p>}
+        <input
+          type="email"
+          placeholder="Enter Email"
+          value={email}
+          onChange={(e) =>
+            setEmail(e.target.value)
+          }
+        />
 
-{/* 👇 Register link */}
-<p style={{ marginTop: "10px", textAlign: "center" }}>
-  Don't have an account?{" "}
-  <span
-    onClick={() => navigate("/register")}
-    style={{
-      color: "blue",
-      cursor: "pointer",
-      fontWeight: "bold",
-      display: "inline-block"   // 👈 prevents weird break
-    }}
-  >
-    Register here
-  </span>
-</p>
+        <input
+          type="password"
+          placeholder="Enter Password"
+          value={password}
+          onChange={(e) =>
+            setPassword(e.target.value)
+          }
+        />
 
-      {/* 👇 SHOW ERROR */}
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      {/* 👇 SHOW REGISTER BUTTON ONLY IF USER NOT FOUND */}
-      {error === "User not found" && (
-        <button
-          style={{ marginTop: "10px", background: "blue" }}
-          onClick={() => navigate("/register")}
-        >
-          Go to Register
+        <button onClick={handleLogin}>
+          Login
         </button>
-      )}
+
+        <p className="switchText">
+          Don't have an account?{" "}
+
+          <span
+            onClick={() =>
+              navigate("/register")
+            }
+            className="linkBtn"
+          >
+            Register Here
+          </span>
+
+        </p>
+
+      </div>
+
     </div>
-  </div>
-);
+
+  );
+
 }
 
 export default Login;
